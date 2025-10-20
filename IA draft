@@ -1,0 +1,49 @@
+# requires: pip install svgpathtools numpy shapely
+from svgpathtools import svg2paths
+import numpy as np
+
+# 1) load SVG path(s)
+paths, attributes = svg2paths('Monza_track_map.svg')  # download from Wikimedia
+
+# find the path that is the GP centerline (inspect attributes)
+path = paths[0]  # adjust index if needed
+
+# 2) sample points along the path
+n_samples = 20000
+t_vals = np.linspace(0, 1, n_samples)
+pts = np.array([path.point(t) for t in t_vals])  # complex numbers
+xs = pts.real; ys = pts.imag
+
+# 3) measure pixel length of the start/finish straight manually (or programmatically pick)
+# Suppose indices i0..i1 correspond to S/F straight endpoints discovered by inspecting SVG
+i0, i1 = 1000, 4000  # replace with correct indices found by visual inspection
+px_straight_len = np.hypot(xs[i1]-xs[i0], ys[i1]-ys[i0]).sum()  # approximate chord
+# Now scale so that px_straight_len -> 1194.40 m
+scale = 1194.40 / px_straight_len
+xs_m = xs * scale
+ys_m = ys * scale
+import numpy as np
+
+def circumradius(A,B,C):
+    a = np.linalg.norm(B-C)
+    b = np.linalg.norm(A-C)
+    c = np.linalg.norm(A-B)
+    # triangle area
+    area = 0.5 * abs(np.cross(B-A, C-A))
+    if area == 0:
+        return np.inf
+    R = (a*b*c) / (4*area)
+    return R
+
+A = np.array([xs_m[100], ys_m[100]])
+B = np.array([xs_m[200], ys_m[200]])
+C = np.array([xs_m[300], ys_m[300]])
+R = circumradius(A,B,C)
+print('Radius (m):', R)
+import math
+def arc_length_from_radius_and_endpoints(A,B,center):
+    R = np.linalg.norm(A-center)
+    v1 = A-center; v2 = B-center
+    theta = math.acos(np.dot(v1,v2)/(np.linalg.norm(v1)*np.linalg.norm(v2)))
+    s = R * theta
+    return R, theta, s
